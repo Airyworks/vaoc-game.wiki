@@ -1,0 +1,128 @@
+## FSM(Finite State Machine) Usage
+### Basic
+```typescript
+import { FSM, ISTATES } from '@/animation/fsm'
+
+const states: ISTATES = {
+  a: {
+    events: {
+      onAfter: () => {},
+      onLeave: () => {}
+    },
+    transitions: {
+      toB1: () => 'b'   // avoid duplicated name
+    }
+  },
+  b: {
+    events: {
+      onBefore: (ev: string) => { console.log('I\'m going to B') },
+      onEnter: (ev?: string, last?: string, next?: string) => { console.log('I\'m coming to B') }
+    },
+    transitions: {
+      toC: 'c',
+      toA: (really: boolean, arg?: any) => {
+        if (really) { return 'a' }
+        else { arg ? 'a' : 'b' }
+      }
+    }
+  },
+  c: {
+    // no events property
+    transitions: {
+      toB2: () => {}
+    }
+  }
+}
+
+const fsm = new FSM(states, 'a')
+
+// Usage
+fsm.toB1()                  // is b
+.toC()                      // is c
+.transVia('toB2')           // is b
+.gotoState('a')             // is a, same as fsm.current = 'a'
+.reset()                    // is a
+
+fsm.current                 // return 'a'
+fsm.current = 'c'           // set to 'c', same as gotoState('a')
+fsm.updateStates(states)    // update to new states
+
+```
+
+`new FSM()` receive two args, `ISTATES` for define states and their transitions, and a `string` for its initial state name.
+States has indices of `string`s and properties of an interface with (optional) `'events'` and (optional) `'transitions'` indices.  
+`'events'` contains hook functions with (optional) event name, (optional) current state name and (optional) next state name as args, and return `void`.  
+`'transitions'` contains a simple string refers to state name or functions receive any args you like and return state name you want to go to.  
+**Notice:** DO **NOT** have duplicated transition names.
+
+#### Call events order
+Assume event is state A -> state B
+
+| event name | order<sup>*</sup> in transition | order in goto |
+|:---:|:---:|:---:|
+|A.onLeave()|1|1|
+|A.onAfter()|2|/|
+|B.onBegin()|3|/|
+|B.onEnter()|4|2|
+
+**order<sup>*</sup>**: 1 means it is invoked first, 2 behind it, and so on.
+
+### Support of Promise and async/await
+
+```typescript
+const states: ISTATES = {
+  a: {
+    events: {
+      async onBegin() { await new Promise<void>((res) => {
+        setTimeout(() => {
+          res()
+        }, 5000)
+      }) },
+      async onLeave(ev?: string, last?: string, next?: string) { await new Promise<void>(() => {}) }
+    },
+    transitions: {
+      async toA(input: string) { return new Promise<string>(() => 'a') }
+    }
+  },
+  b: {
+    transitions: {
+      toA: 'a'
+    }
+  }
+}
+
+const fsm = new FSM(states, 'b')
+fsm.toA()       // return a promise<FSM>
+fsm.isPending   // return true
+fsm.current     // is 'b'
+// five seconds later
+fsm.current     // is 'a'
+fsm.isPending   // return false
+
+await fsm.toA() // if is in an async function ...
+```
+If the event is an async function, FSM will wait for it has been resolved, then change state to the next. 
+
+### **this** in FSM and state store
+All the events and transitions function bind `this` on their state. The state storage stores at `this.store`. **NOT** recommend to use `this.events` or `this.transitions` to access events and transitions. 
+```typescript
+const states: ISTATES = {
+  a: {
+    store: {
+      varA: 0
+    },
+    events: {
+      async onLeave(ev?: string, last?: string, next?: string) { await new Promise<void>((res) => {
+        this.store.varA ++
+        res()
+      }) }
+    },
+    transitions: {
+      toA(input: string) {
+        this.store.varA --
+        return 'a'
+      }
+    }
+  }
+}
+```
