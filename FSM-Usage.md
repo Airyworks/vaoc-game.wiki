@@ -22,7 +22,7 @@ const states: ISTATES = {
       toC: 'c',
       toA: (really: boolean, arg?: any) => {
         if (really) { return 'a' }
-        else { arg ? 'a' : 'b' }
+        else { return arg ? 'a' : 'b' }
       }
     }
   },
@@ -42,6 +42,7 @@ fsm.toB1()                  // is b
 .transVia('toB2')           // is b
 .gotoState('a')             // is a, same as fsm.current = 'a'
 .reset()                    // is a
+.toB1().toA(true)           // call transition with an arg
 
 fsm.current                 // return 'a'
 fsm.current = 'c'           // set to 'c', same as gotoState('a')
