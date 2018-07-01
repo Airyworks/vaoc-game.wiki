@@ -10,7 +10,7 @@ const states: ISTATES = {
       onLeave: () => {}
     },
     transitions: {
-      toB1: () => 'b'   // avoid duplicated name
+      toB: () => 'b'
     }
   },
   b: {
@@ -29,24 +29,25 @@ const states: ISTATES = {
   c: {
     // no events property
     transitions: {
-      toB2: () => {}
+      toB: () => 'b'
     }
   }
 }
 
 const fsm = new FSM(states, 'a')
 
-// Usage
-fsm.toB1()                  // is b
-.toC()                      // is c
-.transVia('toB2')           // is b
-.gotoState('a')             // is a, same as fsm.current = 'a'
-.reset()                    // is a
-.toB1().toA(true)           // call transition with an arg
+// Usage in async function
+await fsm.transVia('toB')                     // is b
+await fsm.transVia('toC')                      // is c
+await fsm.transVia('toB')                     // is b
+fsm.gotoState('a')                             // is a, same as fsm.current = 'a'
+fsm.reset()                                    // is a
+fsm.current = 'b'                              // is b
+await fsm.transVia('toA', true)                // call transition with an arg
 
 fsm.current                 // return 'a'
 fsm.current = 'c'           // set to 'c', same as gotoState('a')
-fsm.updateStates(states)    // update to new states
+// TODO: fsm.updateStates(states)    // update to new states
 
 ```
 
@@ -54,7 +55,6 @@ fsm.updateStates(states)    // update to new states
 States has indices of `string`s and properties of an interface with (optional) `'events'` and (optional) `'transitions'` indices.  
 `'events'` contains hook functions with (optional) event name, (optional) current state name and (optional) next state name as args, and return `void`.  
 `'transitions'` contains a simple string refers to state name or functions receive any args you like and return state name you want to go to.  
-**Notice:** DO **NOT** have duplicated transition names.
 
 #### Call events order
 Assume event is state A -> state B
@@ -93,14 +93,14 @@ const states: ISTATES = {
 }
 
 const fsm = new FSM(states, 'b')
-fsm.toA()       // return a promise<FSM>
+fsm.transVia('toA')       // return a promise<FSM>
 fsm.isPending   // return true
 fsm.current     // is 'b'
 // five seconds later
 fsm.current     // is 'a'
 fsm.isPending   // return false
 
-await fsm.toA() // if is in an async function ...
+await fsm.transVia('toA') // if is in an async function ...
 ```
 If the event is an async function, FSM will wait for it has been resolved, then change state to the next. 
 
@@ -114,13 +114,13 @@ const states: ISTATES = {
     },
     events: {
       async onLeave(ev?: string, last?: string, next?: string) { await new Promise<void>((res) => {
-        this.store.varA ++
+        (this as any).store.varA ++
         res()
       }) }
     },
     transitions: {
       toA(input: string) {
-        this.store.varA --
+        (this as any).store.varA --
         return 'a'
       }
     }
