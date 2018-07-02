@@ -104,9 +104,10 @@ await fsm.transVia('toA') // if is in an async function ...
 ```
 If the event is an async function, FSM will wait for it has been resolved, then change state to the next. 
 
-### **this** in FSM and state store
-All the events and transitions function bind `this` on their state. The state storage stores at `this.store`. **NOT** recommend to use `this.events` or `this.transitions` to access events and transitions. 
+### state store
+Use Closure function and vars to store necessary variants:
 ```typescript
+let varB = 'b'
 const states: ISTATES = {
   a: {
     store: {
@@ -114,13 +115,14 @@ const states: ISTATES = {
     },
     events: {
       async onLeave(ev?: string, last?: string, next?: string) { await new Promise<void>((res) => {
-        (this as any).store.varA ++
+        states.a.store.varA ++
+        varB = 'a'
         res()
       }) }
     },
     transitions: {
       toA(input: string) {
-        (this as any).store.varA --
+        states.a.store.varA --
         return 'a'
       }
     }
